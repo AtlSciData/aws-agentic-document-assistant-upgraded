@@ -27,3 +27,7 @@ ADD agent-executor-lambda ${LAMBDA_TASK_ROOT}
 
 # Set the CMD to your handler (could also be done as a parameter override outside of the Dockerfile)
 CMD [ "handler.lambda_handler" ]
+
+# force rebuild 09/01/2026 17:10:36
+
+# force rebuild 2

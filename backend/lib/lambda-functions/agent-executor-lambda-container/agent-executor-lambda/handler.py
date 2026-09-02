@@ -4,7 +4,9 @@ import traceback
 import boto3
 from langchain.agents import AgentExecutor, ZeroShotAgent
 from langchain.chains import ConversationChain, LLMChain
-from langchain.llms.bedrock import Bedrock
+#from langchain.llms.bedrock import Bedrock
+from langchain_community.chat_models import BedrockChat
+
 from langchain.memory import ConversationBufferMemory
 from langchain.memory.chat_message_histories import DynamoDBChatMessageHistory
 
@@ -20,12 +22,18 @@ config = AgenticAssistantConfig()
 
 bedrock_runtime = boto3.client("bedrock-runtime", region_name=config.bedrock_region)
 
-claude_llm = Bedrock(
+#claude_llm = Bedrock(
+#    model_id=config.llm_model_id,
+#    client=bedrock_runtime,
+#    model_kwargs={"max_tokens_to_sample": 500, "temperature": 0.0},
+#)
+
+claude_llm = BedrockChat(
     model_id=config.llm_model_id,
     client=bedrock_runtime,
-    model_kwargs={"max_tokens_to_sample": 500, "temperature": 0.0},
+    model_kwargs={"max_tokens": 500, "temperature": 0.0},
+    provider="anthropic",
 )
-
 
 def get_basic_chatbot_conversation_chain(
     user_input, session_id, clean_history, verbose=True
@@ -95,7 +103,8 @@ def lambda_handler(event, context):
     logger.info(event)
     user_input = event["user_input"]
     session_id = event["session_id"]
-    chatbot_type = event.get("chatbot_type", "basic")
+    #chatbot_type = event.get("chatbot_type", "basic")
+    chatbot_type = event.get("chatbot_type", "agentic")
     chatbot_types = ["basic", "agentic"]
     clean_history = event.get("clean_history", False)
 

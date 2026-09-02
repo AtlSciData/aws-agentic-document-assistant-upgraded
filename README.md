@@ -1,102 +1,75 @@
-# Agentic Documents Assistant
+# Agentic Documents Assistant — Upgraded for Current AWS Tooling
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+An LLM assistant that answers complex questions from business documents through natural conversation — combining semantic search (RAG), SQL generation over extracted entities, and an LLM agent that decides which approach a given question needs.
 
-The *Agentic Documents Assistant* is an LLM assistant that allows users to answer complex questions from their business documents through natural conversations.
-It supports answering factual questions by retrieving information directly from documents using semantic search with the popular RAG design pattern.
-Additionally, it answers analytical questions such as *which contracts will expire in the next 3 months?* by translating user questions into SQL queries and running them against a database of entities extracted from the documents using a batch process.
-It is also able to answer complex multi-step questions by combining retrieval, analytical, and other tools and data sources using an LLM agent design pattern.
+This is a **modified, upgraded fork** of AWS's [`aws-agentic-document-assistant`](https://github.com/aws-samples/aws-agentic-document-assistant) sample repository, updated to deploy successfully against **current Bedrock models, current LangChain APIs, and current CDK/Node/SageMaker tooling** — none of which the original sample runs against unmodified anymore.
 
-To learn more about the design and architecture of this solution, check the accompanying AWS ML blog post:
-[Boosting RAG-based intelligent document assistants using entity extraction, SQL querying, and agents with Amazon Bedrock](https://aws.amazon.com/blogs/machine-learning/boosting-rag-based-intelligent-document-assistants-using-entity-extraction-sql-querying-and-agents-with-amazon-bedrock/).
+## Acknowledgement
 
-## Key Features
+This project is a modified version of AWS's [Agentic Documents Assistant](https://github.com/aws-samples/aws-agentic-document-assistant), originally designed by Mohamed Ali Jamaoui, with contributions from Giuseppe Hannen and Laurens ten Cate. The original repository is licensed under MIT-0. All credit for the underlying architecture — the RAG + SQL + ReAct agent design — belongs to the original authors; this fork focuses on bringing the deployment and integration layer forward to current tooling.
 
-- Semantic search to augment response generation with relevant documents
-- Structured metadata & entities extraction and SQL queries for analytical reasoning
-- An agent built with the Reason and Act (ReAct) instruction format that determines whether to use search or SQL to answer a given question.
+## What's different from the original
 
-## Architecture Overview
+The original repo's `README` and code assume tooling versions from when it was published. Deploying it unmodified today fails at multiple points. This fork fixes:
 
-The following architecture diagrams depicts the design of the solution.
+- **CDK/Node tooling drift** — Aurora PostgreSQL engine version conflicts, CDK CLI/library version mismatches, Amplify's Node 18 deprecation
+- **Bedrock model lifecycle** — the original pins `anthropic.claude-v2`, which (along with `claude-instant-v1` and early `claude-3-haiku`) has since been retired or marked legacy by AWS
+- **The completion-to-chat API migration** — Claude 3+ models require LangChain's `BedrockChat` class and the Messages API, not the older completion-style `Bedrock` class the original code uses
+- **Cross-region inference profiles** — current high-demand models require inference profile IDs (`us.anthropic...`) rather than bare model IDs, which also required a workaround for an upstream LangChain provider-detection bug
+- **A silent agent-bypass default** — the original Lambda handler defaults to a plain conversational mode that never invokes the SQL or semantic search tools at all
+- **A subtle SQL-generation bug** — the original SQL chain's output-parsing logic relied on completion-API-style text continuation, which breaks silently under the chat API
 
-![Architecture of the agentic AI documents assistant on AWS ](assets/agentic-documents-assistant-on-aws.png)
+Full details of every fix are documented in [`upgrade-guide.md`](./upgrade-guide.md).
 
-## Content
+## Key features (from the original design)
 
-Below an outline of the main folders included in this asset.
+- Semantic search (RAG) to answer factual questions from documents
+- Structured entity extraction and SQL query generation for analytical questions
+- A ReAct-pattern LLM agent that determines whether a question needs search, SQL, or both
 
-| Folder | Description |
-| ----------- | ----------- |
-| `backend` | Includes a Typescript CDK project implementing IaaC to setup the backend infrastructure. |
-| `frontend` | A Typescript CDK project to setup infrastructure for deploying and hosting the frontend app with AWS Amplify. |
-| `frontend/chat-app` | A Next.js app with AWS Cognito Authentication and secured backend connectivity. |
-| `data-pipelines` | Notebooks implementing SageMaker Jobs and Pipeline to process the data in batch. |
-| `experiments` | Notebooks and code showcasing different modules of the solution as standalone experiments for research and development. |
+## Architecture overview
 
-## Getting Started
+Backend: TypeScript CDK — Lambda, Aurora PostgreSQL Serverless (with `pgvector`), VPC endpoints, Cognito, API Gateway
+Frontend: TypeScript CDK — Next.js chat app hosted on AWS Amplify with Cognito authentication
+Data pipeline: SageMaker notebook/pipeline — loads entities into SQL and builds the semantic search index
 
-Follow the insturctions below to setup the solution on your account.
+## Getting started
 
 ### Prerequisites
 
-- An AWS account.
-- [Configure model access](https://docs.aws.amazon.com/bedrock/latest/userguide/model-access.html#add-model-access) to Anthroptic Claude and Amazon Titan models in one of [the supported regions of Amazon Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/bedrock-regions.html).
-- to install the [AWS Cloud Development Kit (CDK)](https://aws.amazon.com/cdk/) stack:
-    - We recommend using an [AWS Cloud9 environment](https://docs.aws.amazon.com/cloud9/latest/user-guide/tutorial-create-environment.html) if you indent to make changes or [CloudShell](https://aws.amazon.com/cloudshell/) to simply install it.
-    - Alternatively, you can trigger the installation from your local environment after you setup the CDK command-line by following the [documentation instructions](https://docs.aws.amazon.com/cdk/v2/guide/getting_started.html#getting_started_prerequisites).
+- An AWS account with IAM permissions for CloudFormation, Lambda, RDS, IAM, Amplify, and SageMaker
+- Bedrock access to a current Anthropic Claude model and Amazon Titan embeddings, in a supported region
+- Node.js, npm, Git, AWS CDK CLI, AWS CLI configured
+- **Docker Desktop** — required to build the agent Lambda's container image
 
 ### Installation
 
-To install the solution in your AWS account:
-
-1. Clone this repository.
-2. Install the backend [CDK app](https://docs.aws.amazon.com/cdk/v2/guide/home.html), as follows:
-    1. Go inside the `backend` folder.
-    2. Run `npm install` to install the dependencies.
-    3. If you have never used CDK in the current account and region, run [bootstrapping](https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html) with `npx cdk bootstrap`.
-    4. Run `npx cdk deploy` to deploy the stack.
-    5. Take note of the SageMaker IAM Policy ARN found in the CDK stack output.
-3. Deploy the Next.js frontend on AWS Amplify:
-    1. Go inside the `frontend` folder.
-    2. Run `npm install` to install the dependencies.
-    3. Run `npx cdk deploy` to deploy a stack that builds an Amplify CI/CD
-    4. Once the CI/CD is ready go to the Amplify console and trigger a build.
-    5. Once the app is built, click the hosting link to view the app. You can now create a new account and login to view the assistant.
-4. To load the underlying data, run the SageMaker Pipeline in `data-pipelines/04-sagemaker-pipeline-for-documents-processing.ipynb`. This will load two files: (1) a pre-created csv file to load into the SQL tables, and (2) a json file containing preprocessed Amazon financial documents which will be used to create the semantic search index used by the LLM assistant.
-
-After running the above steps successfully, you can start interacting with the assistant and ask questions.
-If you want to update the underlying documents and extract new entities, explore the notebooks 1 to 5 under the `experiments` folder.
+1. Clone this repository
+2. **Backend:**
+   ```bash
+   cd backend
+   npm install
+   npx cdk bootstrap   # only if this is your first CDK use in this account/region
+   npx cdk deploy
+   ```
+   Note the stack outputs — API endpoint, Cognito User Pool ID/Client ID, and the SageMaker IAM policy ARN.
+3. **Frontend:**
+   ```bash
+   cd ../frontend
+   npm install
+   npx cdk deploy
+   ```
+   Trigger the first Amplify build from the console once the CI/CD stack is ready.
+4. **Load data:** run the SageMaker pipeline notebook in `data-pipelines/` to populate the SQL entities table and the semantic search index. See `upgrade-guide.md` for the current, working approach if you hit SageMaker SDK v3 or service quota issues.
+5. **Update the Bedrock model ID:** set `/AgenticLLMAssistant/llm_model_id` in Parameter Store to a currently active model (check via `bedrock.list_foundation_models()`), using the cross-region inference profile form if required (e.g. `us.anthropic.claude-haiku-4-5-...`).
 
 ### Clean up
 
-To remove the resources of the solution:
-
-1. Remove the stack inside the `backend` folder by running `npx cdk destroy`.
-2. Remove the stack inside the `frontend` folder by running `npx cdk destroy`.
-
-## Authors
-
-The authors of this asset are:
-
-* [Mohamed Ali Jamaoui](https://www.linkedin.com/in/mohamedalijamaoui/): Solution designer/Core maintainer.
-* Giuseppe Hannen: Extensive contribution to the data extraction modules.
-* Laurens ten Cate: Contributed to extending the agent with SQL tool and early streamlit UI deployments.
-
-## Security
-
-See [CONTRIBUTING](CONTRIBUTING.md#security-issue-notifications) for more information.
-
-## References
-
-* [Best practices for working with AWS Lambda functions](https://docs.aws.amazon.com/lambda/latest/dg/best-practices.html).
-* [Langchain custom LLM agents](https://python.langchain.com/docs/modules/agents/how_to/custom_llm_agent)
-* [LLM Powered Autonomous Agents](https://lilianweng.github.io/posts/2023-06-23-agent/)
-
-## Future improvements
-
-- [ ] Improve the overall-inference speed.
+```bash
+cd backend && npx cdk destroy
+cd ../frontend && npx cdk destroy
+```
 
 ## License
 
-This library is licensed under the MIT-0 License. See the LICENSE file.
+This project is licensed under the MIT License — see [`LICENSE`](./LICENSE) for details. The original upstream project remains licensed under MIT-0.

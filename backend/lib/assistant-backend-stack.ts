@@ -70,7 +70,7 @@ export class AssistantBackendStack extends cdk.Stack {
 
     const AgentDB = new rds.DatabaseCluster(this, "AgentDB", {
       engine: rds.DatabaseClusterEngine.auroraPostgres({
-        version: rds.AuroraPostgresEngineVersion.VER_15_3,
+        version: rds.AuroraPostgresEngineVersion.VER_15_10,
       }),
       defaultDatabaseName: AGENT_DB_NAME,
       // Switch to cdk.RemovalPolicy.RETAIN when installing production

@@ -1,11 +1,27 @@
 from typing import Optional, Union
 
 from langchain.schema.language_model import BaseLanguageModel
-from langchain.schema.output_parser import NoOpOutputParser
+from langchain_core.output_parsers import StrOutputParser
 from langchain.schema.prompt_template import BasePromptTemplate
 from langchain.schema.runnable import RunnableMap, RunnableSequence
 from langchain.sql_database import SQLDatabase
-from langchain.chains.sql_database.query import SQLInput, SQLInputWithTables, _strip
+from langchain.chains.sql_database.query import SQLInput, SQLInputWithTables
+
+
+def _extract_sql(text: str) -> str:
+    """Extract the SQL query from the model's raw text output.
+
+    With a chat model, the response echoes the prompt's format
+    (Question / Initial context / SQLQuery) rather than continuing
+    directly from the SQLQuery: cutoff like the old completion API did.
+    This pulls out just the SQL portion.
+    """
+    if "SQLQuery:" in text:
+        text = text.split("SQLQuery:")[-1]
+    text = text.strip().strip('"').strip("`").strip()
+    if not text.endswith(";"):
+        text += ";"
+    return text
 
 
 def create_sql_query_generation_chain(
@@ -49,7 +65,7 @@ def create_sql_query_generation_chain(
     return (
         RunnableMap(inputs)
         | prompt_to_use
-        | llm.bind(stop=["\nSQLQuery:"])
-        | NoOpOutputParser()
-        | _strip
+        | llm
+        | StrOutputParser()
+        | _extract_sql
     )

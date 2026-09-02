@@ -1,6 +1,8 @@
 import boto3
 from langchain.agents import Tool
-from langchain.llms.bedrock import Bedrock
+#from langchain.llms.bedrock import Bedrock
+from langchain_community.chat_models import BedrockChat
+
 from langchain.tools import DuckDuckGoSearchRun
 
 from .calculator import CustomCalculatorTool
@@ -11,10 +13,17 @@ from .sqlqa import get_sql_qa_tool, get_text_to_sql_chain
 config = AgenticAssistantConfig()
 bedrock_runtime = boto3.client("bedrock-runtime", region_name=config.bedrock_region)
 
-claude_llm = Bedrock(
+#claude_llm = Bedrock(
+#    model_id=config.llm_model_id,
+#    client=bedrock_runtime,
+#    model_kwargs={"max_tokens_to_sample": 500, "temperature": 0.0},
+#)
+
+claude_llm = BedrockChat(
     model_id=config.llm_model_id,
     client=bedrock_runtime,
-    model_kwargs={"max_tokens_to_sample": 500, "temperature": 0.0},
+    model_kwargs={"max_tokens": 500, "temperature": 0.0},
+    provider="anthropic",
 )
 
 # Tools definition

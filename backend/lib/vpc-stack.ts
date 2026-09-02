@@ -15,6 +15,7 @@ export class Vpc extends Construct {
 
     const vpc = new ec2.Vpc(this, 'VPC', {
       maxAzs: 2,
+      natGateways: 1,
       subnetConfiguration: [
         {
           name: 'public',
